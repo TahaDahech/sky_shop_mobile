@@ -352,7 +352,3 @@ flutter test integration_test/
    - Delete `.dart_tool/` and `build/` directories
    - Run: `flutter pub run build_runner clean`
    - Then: `flutter pub run build_runner build --delete-conflicting-outputs`
-
-## License
-
-[Add your license information here]
