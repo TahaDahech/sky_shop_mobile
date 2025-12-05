@@ -30,3 +30,17 @@ final eventProductsProvider =
   return api.getProducts(eventId);
 });
 
+/// Provider for a single product by id.
+final productByIdProvider =
+    FutureProvider.family<Product, String>((ref, id) async {
+  final api = ref.watch(mockApiServiceProvider);
+  return api.getProductById(id);
+});
+
+/// Provider for all products (used for "similar products").
+final allProductsProvider =
+    FutureProvider<List<Product>>((ref) async {
+  final api = ref.watch(mockApiServiceProvider);
+  return api.getAllProducts();
+});
+

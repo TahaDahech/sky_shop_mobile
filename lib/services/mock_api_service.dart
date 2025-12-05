@@ -22,16 +22,7 @@ class MockApiException implements Exception {
 }
 
 /// Mock implementation of the backend API, backed by `mock-api-data.json`.
-///
-/// This service is structured so it can later be replaced by a real API
-/// implementation (e.g. using Dio) without changing the rest of the app.
-///
-/// Features:
-/// - Loads data from assets/mock-api-data.json
-/// - Simulates network delays (200-500ms)
-/// - Handles simulated errors (404, 500, etc.)
-/// - Implements in-memory cache
-/// - CRUD operations on mocked data
+
 class MockApiService implements ApiService {
   final _random = Random();
 
@@ -252,6 +243,77 @@ class MockApiService implements ApiService {
     }, canReturn404: true);
   }
 
+  /// Returns a single product by id.
+  Future<Product> getProductById(String id) async {
+    await _loadMockData();
+
+    return _withNetworkSimulation(() async {
+      if (_data == null) {
+        throw const MockApiException(500, 'Données non chargées');
+      }
+
+      final productsJson = _data!['products'] as List<dynamic>?;
+      if (productsJson == null) {
+        throw const MockApiException(500, 'Aucun produit trouvé dans les données');
+      }
+
+      try {
+        final productJson = productsJson
+            .cast<Map<String, dynamic>>()
+            .firstWhere(
+              (p) => p['id'] == id,
+              orElse: () => throw const MockApiException(
+                404,
+                'Produit introuvable',
+              ),
+            );
+        return Product.fromJson(productJson);
+      } catch (e) {
+        if (e is MockApiException) {
+          rethrow;
+        }
+        throw MockApiException(500, 'Erreur lors de la récupération du produit: $e');
+      }
+    }, canReturn404: true);
+  }
+
+  /// Returns all products.
+  Future<List<Product>> getAllProducts() async {
+    await _loadMockData();
+
+    // Return cached products if available
+    if (_cachedProducts != null) {
+      return _withNetworkSimulation(() async => _cachedProducts!);
+    }
+
+    return _withNetworkSimulation(() async {
+      if (_data == null) {
+        throw const MockApiException(500, 'Données non chargées');
+      }
+
+      final productsJson = _data!['products'] as List<dynamic>?;
+      if (productsJson == null) {
+        throw const MockApiException(500, 'Aucun produit trouvé dans les données');
+      }
+
+      final products = productsJson
+          .cast<Map<String, dynamic>>()
+          .map((p) {
+            try {
+              return Product.fromJson(p);
+            } catch (e) {
+              throw MockApiException(500, 'Erreur de parsing du produit: $e');
+            }
+          })
+          .toList();
+
+      // Cache the results
+      _cachedProducts = products;
+
+      return products;
+    });
+  }
+
   /// Adds a product to the current user's cart (in-memory mutation).
   ///
   /// If the product already exists in the cart, the quantity is updated.
@@ -304,16 +366,25 @@ class MockApiService implements ApiService {
         // Update quantity
         final existing = items[existingIndex];
         final currentQuantity = existing['quantity'] as int;
-        existing['quantity'] = currentQuantity + quantity;
+        final newQuantity = currentQuantity + quantity;
+        
+        if (newQuantity <= 0) {
+          // Remove item if quantity becomes 0 or negative
+          items.removeAt(existingIndex);
+        } else {
+          existing['quantity'] = newQuantity;
+        }
       } else {
-        // Add new item
-        final newId = 'cart_item_${items.length + 1}';
-        items.add({
-          'id': newId,
-          'productId': productId,
-          'quantity': quantity,
-          'selectedVariations': <String, String>{},
-        });
+        // Only add new item if quantity is positive
+        if (quantity > 0) {
+          final newId = 'cart_item_${items.length + 1}';
+          items.add({
+            'id': newId,
+            'productId': productId,
+            'quantity': quantity,
+            'selectedVariations': <String, String>{},
+          });
+        }
       }
 
       // Update timestamp
@@ -370,7 +441,13 @@ class MockApiService implements ApiService {
   /// - Creates a new order
   /// - Clears the cart
   /// - Returns the created order
-  Future<Order> checkout() async {
+  Future<Order> checkout({
+    required String name,
+    required String street,
+    required String city,
+    required String postalCode,
+    required String country,
+  }) async {
     await _loadMockData();
 
     return _withNetworkSimulation(() async {
@@ -396,11 +473,8 @@ class MockApiService implements ApiService {
         throw const MockApiException(500, 'Aucun produit trouvé dans les données');
       }
 
-      final ordersJson =
-          (_data!['orders'] as List<dynamic>?) ?? <dynamic>[];
-
       double subtotal = 0;
-      final orderItems = <Map<String, dynamic>>[];
+      final orderItems = <OrderItem>[];
 
       // Process each cart item
       for (final cartItem in cart.items) {
@@ -416,41 +490,46 @@ class MockApiService implements ApiService {
 
         // Use salePrice if available, otherwise use regular price
         final price = (productJson['salePrice'] ?? productJson['price']) as num;
+        final priceDouble = price.toDouble();
 
-        subtotal += price.toDouble() * cartItem.quantity;
+        subtotal += priceDouble * cartItem.quantity;
 
-        orderItems.add({
-          'productId': cartItem.productId,
-          'name': productJson['name'],
-          'quantity': cartItem.quantity,
-          'price': price.toDouble(),
-          'selectedVariations': cartItem.selectedVariations.values,
-        });
+        orderItems.add(OrderItem(
+          productId: cartItem.productId,
+          name: productJson['name'] as String,
+          quantity: cartItem.quantity,
+          price: priceDouble,
+          selectedVariations: cartItem.selectedVariations,
+        ));
       }
 
       const shipping = 5.99;
       final total = subtotal + shipping;
 
-      final newOrderId = 'order_${ordersJson.length + 1}';
+      final newOrderId = 'order_${DateTime.now().millisecondsSinceEpoch}';
 
-      final orderJson = {
-        'id': newOrderId,
-        'userId': currentUserId,
-        'liveEventId': '', // Can be set if needed
-        'items': orderItems,
-        'subtotal': subtotal,
-        'shipping': shipping,
-        'total': total,
-        'status': 'pending',
-        'createdAt': DateTime.now().toUtc().toIso8601String(),
-        'shippingAddress': {
-          'name': 'Mock User',
-          'street': '123 Rue de la Demo',
-          'city': 'Paris',
-          'postalCode': '75000',
-          'country': 'France',
-        },
-      };
+      final shippingAddress = ShippingAddress(
+        name: name,
+        street: street,
+        city: city,
+        postalCode: postalCode,
+        country: country,
+      );
+
+      final order = Order(
+        id: newOrderId,
+        userId: currentUserId,
+        liveEventId: '',
+        items: orderItems,
+        subtotal: subtotal,
+        shipping: shipping,
+        total: total,
+        status: 'pending',
+        createdAt: DateTime.now(),
+        shippingAddress: shippingAddress,
+      );
+
+      final orderJson = order.toJson();
 
       // Persist in-memory
       if (_data!['orders'] == null) {
@@ -467,9 +546,12 @@ class MockApiService implements ApiService {
       _cachedCart = null;
       _cachedOrders = null;
 
-      // Parse and validate order
-      final order = Order.fromJson(orderJson);
-      order.validate();
+      // Validate order and convert validation errors to MockApiException
+      try {
+        order.validate();
+      } on ArgumentError catch (e) {
+        throw MockApiException(400, e.message ?? 'Erreur de validation de la commande');
+      }
 
       return order;
     });

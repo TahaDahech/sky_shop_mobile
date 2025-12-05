@@ -32,7 +32,21 @@ class CartItem {
     selectedVariations.validate();
   }
 
-  factory CartItem.fromJson(Map<String, dynamic> json) => _$CartItemFromJson(json);
+  factory CartItem.fromJson(Map<String, dynamic> json) {
+    // Handle null selectedVariations
+    final selectedVariationsJson = json['selectedVariations'];
+    if (selectedVariationsJson == null) {
+      // Create CartItem with empty variations
+      return CartItem(
+        id: json['id'] as String,
+        productId: json['productId'] as String,
+        quantity: (json['quantity'] as num).toInt(),
+        selectedVariations: const SelectedVariations(values: {}),
+      );
+    }
+    // Use the generated fromJson for normal case
+    return _$CartItemFromJson(json);
+  }
 
   Map<String, dynamic> toJson() => _$CartItemToJson(this);
 

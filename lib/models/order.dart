@@ -22,7 +22,32 @@ class SelectedVariations {
     }
   }
 
-  factory SelectedVariations.fromJson(Map<String, dynamic> json) => _$SelectedVariationsFromJson(json);
+  factory SelectedVariations.fromJson(Map<String, dynamic>? json) {
+    // Handle null case
+    if (json == null) {
+      return const SelectedVariations(values: {});
+    }
+    
+    // Handle both formats:
+    // 1. New format: {'values': {...}}
+    // 2. Old format: direct Map (legacy support)
+    if (json.containsKey('values')) {
+      final values = json['values'];
+      if (values == null) {
+        return const SelectedVariations(values: {});
+      }
+      return _$SelectedVariationsFromJson(json);
+    } else {
+      // Legacy format: treat the entire json as the values map
+      // Or empty map if json is empty
+      if (json.isEmpty) {
+        return const SelectedVariations(values: {});
+      }
+      return SelectedVariations(
+        values: Map<String, String>.from(json.map((key, value) => MapEntry(key, value.toString()))),
+      );
+    }
+  }
 
   Map<String, dynamic> toJson() => _$SelectedVariationsToJson(this);
 
@@ -227,9 +252,7 @@ class Order {
     if (userId.isEmpty) {
       throw ArgumentError('Order userId cannot be empty');
     }
-    if (liveEventId.isEmpty) {
-      throw ArgumentError('Order liveEventId cannot be empty');
-    }
+    // liveEventId can be empty for non-live event orders
     if (items.isEmpty) {
       throw ArgumentError('Order must have at least one item');
     }

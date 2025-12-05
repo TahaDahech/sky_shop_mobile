@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'config/theme_config.dart';
-import 'screens/home/home_screen.dart';
+import 'screens/main/main_screen.dart';
 
 class SkyShopApp extends StatelessWidget {
   const SkyShopApp({super.key});
@@ -14,7 +14,7 @@ class SkyShopApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         title: 'Sky Shop',
         theme: buildLightTheme(),
-        home: const HomeScreen(),
+        home: const MainScreen(),
       ),
     );
   }

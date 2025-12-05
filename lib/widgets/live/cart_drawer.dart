@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/product.dart';
+import '../../providers/auth_provider.dart';
+import '../../screens/checkout/checkout_screen.dart';
+import '../common/login_dialog.dart';
 import '../common/optimized_image.dart';
 
 class CartDrawer extends ConsumerWidget {
@@ -131,15 +134,37 @@ class CartDrawer extends ConsumerWidget {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: () {
-                          onClose();
-                          // TODO: Navigate to checkout
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Redirection vers le checkout...'),
-                              backgroundColor: Color(0xFF4A9FCC),
-                            ),
-                          );
+                        onPressed: () async {
+                          final isLoggedIn = ref.read(isLoggedInProvider);
+                          
+                          if (!isLoggedIn) {
+                            // Show login dialog
+                            final result = await showDialog<bool>(
+                              context: context,
+                              builder: (context) => const LoginDialog(),
+                            );
+                            
+                            if (result == true && context.mounted) {
+                              // User logged in, refresh the UI and navigate to checkout
+                              ref.invalidate(currentUserProvider);
+                              onClose();
+                              if (context.mounted) {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (context) => const CheckoutScreen(),
+                                  ),
+                                );
+                              }
+                            }
+                          } else {
+                            // Navigate to checkout
+                            onClose();
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => const CheckoutScreen(),
+                              ),
+                            );
+                          }
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF4A9FCC),

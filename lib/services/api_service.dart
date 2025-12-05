@@ -17,6 +17,12 @@ abstract class ApiService {
   /// Returns all products associated with a given event id.
   Future<List<Product>> getProducts(String eventId);
 
+  /// Returns a single product by id.
+  Future<Product> getProductById(String id);
+
+  /// Returns all products.
+  Future<List<Product>> getAllProducts();
+
   /// Adds a product to the current user's cart.
   Future<Cart> addToCart(String productId, int quantity);
 
@@ -24,7 +30,13 @@ abstract class ApiService {
   Future<Cart> getCart();
 
   /// Finalizes the current cart and creates a new order.
-  Future<Order> checkout();
+  Future<Order> checkout({
+    required String name,
+    required String street,
+    required String city,
+    required String postalCode,
+    required String country,
+  });
 
   /// Returns all orders for the current user.
   Future<List<Order>> getOrders();

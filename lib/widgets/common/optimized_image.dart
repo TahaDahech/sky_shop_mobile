@@ -85,6 +85,38 @@ class OptimizedImage extends StatelessWidget {
   }
 }
 
+/// Optimized image widget for product thumbnails
+/// Pre-configured with common product image settings
+class ProductThumbnail extends StatelessWidget {
+  const ProductThumbnail({
+    super.key,
+    required this.imageUrl,
+    this.width,
+    this.height,
+    this.borderRadius,
+  });
+
+  final String imageUrl;
+  final double? width;
+  final double? height;
+  final BorderRadius? borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    return OptimizedImage(
+      imageUrl: imageUrl,
+      width: width,
+      height: height,
+      fit: BoxFit.cover,
+      borderRadius: borderRadius ?? const BorderRadius.vertical(
+        top: Radius.circular(16),
+      ),
+      placeholderColor: Colors.grey[200],
+      errorIconSize: 64,
+    );
+  }
+}
+
 /// Optimized image widget for hero/banner images
 class HeroImage extends StatelessWidget {
   const HeroImage({
