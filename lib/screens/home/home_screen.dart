@@ -3,12 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../models/live_event.dart';
+import '../../models/product.dart';
 import '../../providers/live_event_provider.dart';
+import '../../providers/search_provider.dart';
 import '../../widgets/common/optimized_image.dart';
 import '../../widgets/home/category_icons.dart';
 import '../../widgets/home/special_offers_section.dart';
 import '../../widgets/home/custom_home_app_bar.dart';
 import '../live/live_event_screen.dart';
+import '../category/category_products_screen.dart';
+import '../category/categories_screen.dart';
+import '../product/product_detail_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -55,13 +60,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onSearchChanged: _onSearchChanged,
        
         onFilterTap: () {
-          // TODO: Show filter dialog
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => const CategoriesScreen(),
+            ),
+          );
         },
       ),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(liveEventsProvider);
+          if (_searchQuery.isNotEmpty) {
+            ref.invalidate(searchResultsProvider(_searchQuery));
+          }
           await ref.read(liveEventsProvider.future);
+          if (_searchQuery.isNotEmpty) {
+            await ref.read(searchResultsProvider(_searchQuery).future);
+          }
         },
         child: CustomScrollView(
           controller: _scrollController,
@@ -71,106 +86,141 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             SliverToBoxAdapter(
               child: SizedBox(height: MediaQuery.of(context).padding.top + 120),
             ),
-            // Special Offers Section (using first 3 events)
-            asyncEvents.when(
-              data: (events) {
-                final specialEvents = events.take(3).toList();
-                if (specialEvents.isEmpty) {
-                  return const SliverToBoxAdapter(child: SizedBox.shrink());
-                }
-                return SliverToBoxAdapter(
-                  child: SpecialOffersSection(events: specialEvents),
-                );
-              },
-              loading: () => const SliverToBoxAdapter(
-                child: SizedBox(height: 220),
+            // Show products when searching, otherwise show normal home content
+            if (_searchQuery.isNotEmpty)
+              _buildSearchResults()
+            else ...[
+              // Special Offers Section (using first 3 events)
+              asyncEvents.when(
+                data: (events) {
+                  final specialEvents = events.take(3).toList();
+                  if (specialEvents.isEmpty) {
+                    return const SliverToBoxAdapter(child: SizedBox.shrink());
+                  }
+                  return SliverToBoxAdapter(
+                    child: SpecialOffersSection(events: specialEvents),
+                  );
+                },
+                loading: () => const SliverToBoxAdapter(
+                  child: SizedBox(height: 220),
+                ),
+                error: (_, __) => const SliverToBoxAdapter(
+                  child: SizedBox(height: 220),
+                ),
               ),
-              error: (_, __) => const SliverToBoxAdapter(
-                child: SizedBox(height: 220),
-              ),
-            ),
-            // Category Icons Section
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Category',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1E293B),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () {
-                            // TODO: Navigate to all categories
-                          },
-                          child: const Text(
-                            'See All',
+              // Category Icons Section
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Catégories',
                             style: TextStyle(
-                              color: Color(0xFF4A9FCC),
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF1E293B),
                             ),
                           ),
+                          TextButton(
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (context) => const CategoriesScreen(),
+                                ),
+                              );
+                            },
+                            child: const Text(
+                              'Voir tout',
+                              style: TextStyle(
+                                color: Color(0xFF4A9FCC),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    CategoryIconsRow(
+                      categories: [
+                        CategoryItem(
+                          iconPath: 'assets/images/mode.svg',
+                          label: 'Mode',
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => const CategoryProductsScreen(categorySlug: 'mode'),
+                              ),
+                            );
+                          },
+                        ),
+                        CategoryItem(
+                          iconPath: 'assets/images/electronics.svg',
+                          label: 'Électronique',
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => const CategoryProductsScreen(categorySlug: 'electronique'),
+                              ),
+                            );
+                          },
+                        ),
+                        CategoryItem(
+                          iconPath: 'assets/images/sport.svg',
+                          label: 'Sport',
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => const CategoryProductsScreen(categorySlug: 'sport'),
+                              ),
+                            );
+                          },
+                        ),
+                        CategoryItem(
+                          iconPath: 'assets/images/beauty.svg',
+                          label: 'Beauté',
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => const CategoryProductsScreen(categorySlug: 'beaute'),
+                              ),
+                            );
+                          },
+                        ),
+                        CategoryItem(
+                          iconPath: 'assets/images/home.svg',
+                          label: 'Maison',
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => const CategoryProductsScreen(categorySlug: 'maison'),
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  CategoryIconsRow(
-                    categories: [
-                      CategoryItem(
-                        iconPath: 'assets/images/mode.svg',
-                        label: 'Mode',
-                        onTap: () {
-                          // TODO: Navigate to mode category
-                        },
-                      ),
-                      CategoryItem(
-                        iconPath: 'assets/images/electronics.svg',
-                        label: 'Électronique',
-                        onTap: () {
-                          // TODO: Navigate to electronics category
-                        },
-                      ),
-                      CategoryItem(
-                        iconPath: 'assets/images/sport.svg',
-                        label: 'Sport',
-                        onTap: () {
-                          // TODO: Navigate to sport category
-                        },
-                      ),
-                      CategoryItem(
-                        iconPath: 'assets/images/beauty.svg',
-                        label: 'Beauté',
-                        onTap: () {
-                          // TODO: Navigate to beauty category
-                        },
-                      ),
-                      CategoryItem(
-                        iconPath: 'assets/images/home.svg',
-                        label: 'Maison',
-                        onTap: () {
-                          // TODO: Navigate to home category
-                        },
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SliverToBoxAdapter(
-              child: SizedBox(height: 24),
-            ),
-            // Events Content
-            asyncEvents.when(
+              const SliverToBoxAdapter(
+                child: SizedBox(height: 4),
+              ),
+              // Featured Products Section (Horizontal Scroll)
+              SliverToBoxAdapter(
+                child: _FeaturedProductsSection(),
+              ),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: 4),
+              ),
+              // Events Content
+              asyncEvents.when(
               data: (events) {
                 final filteredEvents = _filterEvents(events);
                 final live = filteredEvents
@@ -188,7 +238,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     // Flash Sale Section (Live Events)
                     if (live.isNotEmpty)
                       SliverToBoxAdapter(
-                        child: _FlashSaleSection(events: live),
+                        child: _EventSection(
+                          title: 'En direct maintenant',
+                          subtitle: 'Rejoignez les événements live',
+                          events: live,
+                          svgPath: 'assets/images/live.svg',
+                          accentColor: const Color(0xFFEF4444),
+                        ),
                       ),
                     // Upcoming Events Section
                     if (upcoming.isNotEmpty)
@@ -298,6 +354,278 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ),
             ),
+            ], // Close else block
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchResults() {
+    final asyncProducts = ref.watch(searchResultsProvider(_searchQuery));
+
+    return asyncProducts.when(
+      data: (products) {
+        if (products.isEmpty) {
+          return SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.search_off,
+                    size: 64,
+                    color: Colors.grey[400],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Aucun produit trouvé',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey[700],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Essayez avec d\'autres mots-clés',
+                    style: TextStyle(color: Colors.grey[600]),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return SliverPadding(
+          padding: const EdgeInsets.all(16),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 16,
+              crossAxisSpacing: 16,
+              childAspectRatio: 0.75,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) {
+                final product = products[index];
+                return _SearchProductCard(product: product);
+              },
+              childCount: products.length,
+            ),
+          ),
+        );
+      },
+      loading: () => const SliverFillRemaining(
+        child: Center(
+          child: CircularProgressIndicator(
+            strokeWidth: 3,
+            color: Color(0xFF4A9FCC),
+          ),
+        ),
+      ),
+      error: (e, _) => SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.error_outline, size: 64, color: Colors.grey[400]),
+              const SizedBox(height: 16),
+              Text(
+                'Erreur de recherche',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey[700],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '$e',
+                style: TextStyle(color: Colors.grey[600]),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Featured Products Section with Horizontal Scroll
+class _FeaturedProductsSection extends ConsumerWidget {
+  const _FeaturedProductsSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asyncProducts = ref.watch(allProductsProvider);
+
+    return asyncProducts.when(
+      data: (products) {
+        // Take first 6 products
+        final featuredProducts = products.take(6).toList();
+        
+        if (featuredProducts.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Produits populaires',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1E293B),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      // TODO: Navigate to all products screen
+                    },
+                    child: const Text(
+                      'Voir tout',
+                      style: TextStyle(
+                        color: Color(0xFF4A9FCC),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 220,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                itemCount: featuredProducts.length,
+                itemBuilder: (context, index) {
+                  final product = featuredProducts[index];
+                  return SizedBox(
+                    width: 160,
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        left: index == 0 ? 8 : 8,
+                        right: index == featuredProducts.length - 1 ? 8 : 8,
+                      ),
+                      child: _HorizontalProductCard(product: product),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
+      loading: () => const SizedBox(
+        height: 220,
+        child: Center(
+          child: CircularProgressIndicator(
+            strokeWidth: 3,
+            color: Color(0xFF4A9FCC),
+          ),
+        ),
+      ),
+      error: (_, __) => const SizedBox.shrink(),
+    );
+  }
+}
+
+/// Horizontal Product Card for Featured Products
+class _HorizontalProductCard extends StatelessWidget {
+  final Product product;
+
+  const _HorizontalProductCard({required this.product});
+
+  @override
+  Widget build(BuildContext context) {
+    final price = product.salePrice ?? product.price;
+    final hasSale = product.salePrice != null;
+
+    return GestureDetector(
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => ProductDetailScreen(productId: product.id),
+          ),
+        );
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: ProductThumbnail(
+                imageUrl: product.thumbnail,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    product.name,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF1E293B),
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        '$price€',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF4A9FCC),
+                        ),
+                      ),
+                      if (hasSale) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          '${product.price}€',
+                          style: TextStyle(
+                            fontSize: 12,
+                            decoration: TextDecoration.lineThrough,
+                            color: Colors.grey[500],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -305,179 +633,97 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-/// Flash Sale Section with timer and filters
-class _FlashSaleSection extends StatefulWidget {
-  final List<LiveEvent> events;
+/// Product Card for Search Results
+class _SearchProductCard extends StatelessWidget {
+  final Product product;
 
-  const _FlashSaleSection({required this.events});
-
-  @override
-  State<_FlashSaleSection> createState() => _FlashSaleSectionState();
-}
-
-class _FlashSaleSectionState extends State<_FlashSaleSection> {
-  String _selectedFilter = 'Newest';
-  final List<String> _filters = ['All', 'Newest', 'Popular', 'Clothes'];
-  DateTime _endTime = DateTime.now().add(const Duration(hours: 2, minutes: 12, seconds: 56));
-
-  @override
-  void initState() {
-    super.initState();
-    // Update timer every second
-    Future.delayed(const Duration(seconds: 1), _updateTimer);
-  }
-
-  void _updateTimer() {
-    if (mounted) {
-      setState(() {});
-      Future.delayed(const Duration(seconds: 1), _updateTimer);
-    }
-  }
-
-  String _formatTimer() {
-    final now = DateTime.now();
-    if (_endTime.isBefore(now)) {
-      return '00 : 00 : 00';
-    }
-    final difference = _endTime.difference(now);
-    final hours = difference.inHours.toString().padLeft(2, '0');
-    final minutes = (difference.inMinutes % 60).toString().padLeft(2, '0');
-    final seconds = (difference.inSeconds % 60).toString().padLeft(2, '0');
-    return '$hours : $minutes : $seconds';
-  }
+  const _SearchProductCard({required this.product});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Flexible(
-                child: Text(
-                  'Flash Sale',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E293B),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+    final price = product.salePrice ?? product.price;
+    final hasSale = product.salePrice != null;
+
+    return GestureDetector(
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => ProductDetailScreen(productId: product.id),
+          ),
+        );
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: ProductThumbnail(
+                imageUrl: product.thumbnail,
               ),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444).withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    product.name,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF1E293B),
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
                     children: [
-                      const Flexible(
-                        child: Text(
-                          'Closing in: ',
+                      Text(
+                        '$price€',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF4A9FCC),
+                        ),
+                      ),
+                      if (hasSale) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          '${product.price}€',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Color(0xFFEF4444),
-                            fontWeight: FontWeight.w600,
+                            decoration: TextDecoration.lineThrough,
+                            color: Colors.grey[500],
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                      Flexible(
-                        child: Text(
-                          _formatTimer(),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFFEF4444),
-                            fontWeight: FontWeight.bold,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
+                      ],
                     ],
                   ),
-                ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          // Filter chips
-          SizedBox(
-            height: 36,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: _filters.length,
-              itemBuilder: (context, index) {
-                final filter = _filters[index];
-                final isSelected = _selectedFilter == filter;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: Text(
-                      filter,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    selected: isSelected,
-                    onSelected: (selected) {
-                      setState(() {
-                        _selectedFilter = filter;
-                      });
-                    },
-                    selectedColor: const Color(0xFFEF4444),
-                    checkmarkColor: Colors.white,
-                    labelStyle: TextStyle(
-                      color: isSelected ? Colors.white : Colors.grey[700],
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                      fontSize: 13,
-                    ),
-                    backgroundColor: Colors.white,
-                    side: BorderSide(
-                      color: isSelected ? const Color(0xFFEF4444) : Colors.grey[300]!,
-                      width: isSelected ? 2 : 1,
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                  ),
-                );
-              },
             ),
-          ),
-          const SizedBox(height: 16),
-          // Events grid
-          SizedBox(
-            height: 300,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: widget.events.length,
-              itemBuilder: (context, index) {
-                final event = widget.events[index];
-                return SizedBox(
-                  width: MediaQuery.of(context).size.width * 0.7,
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 16),
-                    child: _EventCard(
-                      event: event,
-                      accentColor: const Color(0xFFEF4444),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
+/// Event Section with consistent design for all event types
 class _EventSection extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -499,7 +745,7 @@ class _EventSection extends StatelessWidget {
     final isTablet = screenWidth >= 600;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -599,21 +845,20 @@ class _FullScreenEventCard extends StatelessWidget {
     final isLive = event.status == LiveEventStatus.live;
     final isUpcoming = event.status == LiveEventStatus.scheduled;
 
-    return Card(
-      elevation: 4,
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: InkWell(
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => LiveEventScreen(eventId: event.id),
-            ),
-          );
-        },
-        borderRadius: BorderRadius.circular(20),
+    return GestureDetector(
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => LiveEventScreen(eventId: event.id),
+          ),
+        );
+      },
+      child: Card(
+        elevation: 4,
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -648,13 +893,16 @@ class _FullScreenEventCard extends StatelessWidget {
                   Positioned(
                     left: 16,
                     top: 16,
-                    child: _StatusBadge(event: event),
+                    child: IgnorePointer(
+                      child: _StatusBadge(event: event),
+                    ),
                   ),
                   if (isLive)
                     Positioned(
                       right: 16,
                       bottom: 16,
-                      child: Container(
+                      child: IgnorePointer(
+                        child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 8,
@@ -677,7 +925,7 @@ class _FullScreenEventCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              '${event.viewerCount} viewers',
+                              '${event.viewerCount} spectateurs',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 14,
@@ -685,6 +933,7 @@ class _FullScreenEventCard extends StatelessWidget {
                               ),
                             ),
                           ],
+                        ),
                         ),
                       ),
                     ),
@@ -892,20 +1141,19 @@ class _EventCard extends StatelessWidget {
     final isLive = event.status == LiveEventStatus.live;
     final isUpcoming = event.status == LiveEventStatus.scheduled;
 
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: InkWell(
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => LiveEventScreen(eventId: event.id),
-            ),
-          );
-        },
-        borderRadius: BorderRadius.circular(16),
+    return GestureDetector(
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => LiveEventScreen(eventId: event.id),
+          ),
+        );
+      },
+      child: Card(
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -939,13 +1187,16 @@ class _EventCard extends StatelessWidget {
                   Positioned(
                     left: 10,
                     top: 10,
-                    child: _StatusBadge(event: event),
+                    child: IgnorePointer(
+                      child: _StatusBadge(event: event),
+                    ),
                   ),
                   if (isLive)
                     Positioned(
                       right: 10,
                       bottom: 10,
-                      child: Container(
+                      child: IgnorePointer(
+                        child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 5,
@@ -972,6 +1223,7 @@ class _EventCard extends StatelessWidget {
                               ),
                             ),
                           ],
+                        ),
                         ),
                       ),
                     ),

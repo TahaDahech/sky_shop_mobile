@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 ThemeData buildLightTheme() {
   return ThemeData(
     useMaterial3: true,
+    platform: TargetPlatform.iOS, // Force iOS-style navigation and back buttons
     colorScheme: ColorScheme.fromSeed(
       seedColor: const Color(0xFF4A9FCC),
       brightness: Brightness.light,
@@ -12,7 +13,7 @@ ThemeData buildLightTheme() {
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.white,
       elevation: 0,
-      iconTheme: IconThemeData(color: Color(0xFF1E293B)),
+      iconTheme: IconThemeData(color: Color(0xFF4A9FCC)), // App brand color for back button
       titleTextStyle: TextStyle(
         color: Color(0xFF1E293B),
         fontSize: 20,

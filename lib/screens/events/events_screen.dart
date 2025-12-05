@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/live_event.dart';
 import '../../providers/live_event_provider.dart';
 import '../../widgets/common/optimized_image.dart';
+import '../../widgets/common/ios_back_button.dart';
 import '../live/live_event_screen.dart';
 
 class EventsScreen extends ConsumerStatefulWidget {
@@ -23,6 +24,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
+        leading: const IOSBackButton(),
         title: const Text(
           'Événements',
           style: TextStyle(

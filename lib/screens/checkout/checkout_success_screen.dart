@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../home/home_screen.dart';
+import '../main/main_screen.dart';
 
 class CheckoutSuccessScreen extends StatelessWidget {
   const CheckoutSuccessScreen({super.key});
@@ -125,7 +125,7 @@ class CheckoutSuccessScreen extends StatelessWidget {
                         onPressed: () {
                           Navigator.of(context).pushAndRemoveUntil(
                             MaterialPageRoute(
-                              builder: (context) => const HomeScreen(),
+                              builder: (context) => const MainScreen(initialIndex: 0),
                             ),
                             (route) => false,
                           );
@@ -151,7 +151,7 @@ class CheckoutSuccessScreen extends StatelessWidget {
                       onPressed: () {
                         Navigator.of(context).pushAndRemoveUntil(
                           MaterialPageRoute(
-                            builder: (context) => const HomeScreen(),
+                            builder: (context) => const MainScreen(initialIndex: 3),
                           ),
                           (route) => false,
                         );

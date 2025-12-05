@@ -1,5 +1,7 @@
 import '../models/cart.dart';
+import '../models/category.dart';
 import '../models/live_event.dart';
+import '../models/notification.dart';
 import '../models/order.dart';
 import '../models/product.dart';
 
@@ -23,6 +25,15 @@ abstract class ApiService {
   /// Returns all products.
   Future<List<Product>> getAllProducts();
 
+  /// Returns all categories.
+  Future<List<Category>> getCategories();
+
+  /// Returns products filtered by category.
+  Future<List<Product>> getProductsByCategory(String categoryName);
+
+  /// Searches products by name, description, or category.
+  Future<List<Product>> searchProducts(String query);
+
   /// Adds a product to the current user's cart.
   Future<Cart> addToCart(String productId, int quantity);
 
@@ -40,5 +51,20 @@ abstract class ApiService {
 
   /// Returns all orders for the current user.
   Future<List<Order>> getOrders();
+
+  /// Returns all notifications for the current user.
+  Future<List<AppNotification>> getNotifications();
+
+  /// Marks a notification as read.
+  Future<void> markNotificationAsRead(String notificationId);
+
+  /// Marks all notifications as read for the current user.
+  Future<void> markAllNotificationsAsRead();
+
+  /// Deletes a notification for the current user.
+  Future<bool> deleteNotification(String notificationId);
+
+  /// Deletes all notifications for the current user.
+  Future<bool> deleteAllNotifications();
 }
 

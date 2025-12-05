@@ -5,10 +5,13 @@ import 'dart:math';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../models/cart.dart';
+import '../models/category.dart';
 import '../models/live_event.dart';
+import '../models/notification.dart';
 import '../models/order.dart';
 import '../models/product.dart';
 import 'api_service.dart';
+import 'storage_service.dart';
 
 /// Exception used to simulate HTTP errors from the mock API.
 class MockApiException implements Exception {
@@ -44,9 +47,13 @@ class MockApiService implements ApiService {
   /// In-memory cache for cart.
   Cart? _cachedCart;
 
+  /// Storage service for persisting notifications
+  final StorageService? _storageService;
+
   MockApiService({
     this.currentUserId = 'user_001',
-  });
+    StorageService? storageService,
+  }) : _storageService = storageService;
 
   /// Loads and caches the mock JSON data from assets.
   Future<void> _loadMockData() async {
@@ -591,6 +598,163 @@ class MockApiService implements ApiService {
 
       return filtered;
     });
+  }
+
+  /// Returns all categories.
+  Future<List<Category>> getCategories() async {
+    await _loadMockData();
+
+    return _withNetworkSimulation(() async {
+      if (_data == null) {
+        throw const MockApiException(500, 'Données non chargées');
+      }
+
+      final categoriesJson = _data!['categories'] as List<dynamic>?;
+      if (categoriesJson == null) {
+        return [];
+      }
+
+      return categoriesJson
+          .cast<Map<String, dynamic>>()
+          .map((c) {
+            try {
+              return Category.fromJson(c);
+            } catch (e) {
+              throw MockApiException(500, 'Erreur de parsing de la catégorie: $e');
+            }
+          })
+          .toList();
+    });
+  }
+
+  /// Returns products filtered by category.
+  Future<List<Product>> getProductsByCategory(String categoryName) async {
+    await _loadMockData();
+
+    return _withNetworkSimulation(() async {
+      if (_data == null) {
+        throw const MockApiException(500, 'Données non chargées');
+      }
+
+      final productsJson = _data!['products'] as List<dynamic>?;
+      if (productsJson == null) {
+        throw const MockApiException(500, 'Aucun produit trouvé dans les données');
+      }
+
+      return productsJson
+          .cast<Map<String, dynamic>>()
+          .where((p) => p['category'] == categoryName)
+          .map((p) {
+            try {
+              return Product.fromJson(p);
+            } catch (e) {
+              throw MockApiException(500, 'Erreur de parsing du produit: $e');
+            }
+          })
+          .toList();
+    });
+  }
+
+  @override
+  Future<List<Product>> searchProducts(String query) async {
+    await _loadMockData();
+
+    return _withNetworkSimulation(() async {
+      if (_data == null) {
+        throw const MockApiException(500, 'Données non chargées');
+      }
+
+      final productsJson = _data!['products'] as List<dynamic>?;
+      if (productsJson == null) {
+        throw const MockApiException(500, 'Aucun produit trouvé dans les données');
+      }
+
+      final lowerQuery = query.toLowerCase();
+      return productsJson
+          .cast<Map<String, dynamic>>()
+          .where((p) {
+            final name = (p['name'] as String? ?? '').toLowerCase();
+            final description = (p['description'] as String? ?? '').toLowerCase();
+            final category = (p['category'] as String? ?? '').toLowerCase();
+            return name.contains(lowerQuery) ||
+                description.contains(lowerQuery) ||
+                category.contains(lowerQuery);
+          })
+          .map((p) {
+            try {
+              return Product.fromJson(p);
+            } catch (e) {
+              throw MockApiException(500, 'Erreur de parsing du produit: $e');
+            }
+          })
+          .toList();
+    });
+  }
+
+  @override
+  Future<List<AppNotification>> getNotifications() async {
+    // Always load persisted notifications first
+    final persistedNotifications = await _storageService?.loadUserNotifications(currentUserId) ?? [];
+    
+    // Load from assets and merge with persisted
+    await _loadMockData();
+    return _withNetworkSimulation(() async {
+      if (_data == null) {
+        throw const MockApiException(500, 'Données non chargées');
+      }
+
+      final notificationsJson =
+          (_data!['notifications'] as List<dynamic>? ?? <dynamic>[])
+              .cast<Map<String, dynamic>>();
+      final apiNotifications = notificationsJson
+          .where((n) => n['userId'] == currentUserId)
+          .map((n) {
+            try {
+              return AppNotification.fromJson(n);
+            } catch (e) {
+              throw MockApiException(500, 'Erreur de parsing de la notification: $e');
+            }
+          })
+          .toList();
+      
+      // Merge: Keep persisted notifications, add new ones from API that don't exist
+      final persistedIds = persistedNotifications.map((n) => n.id).toSet();
+      final newNotifications = apiNotifications
+          .where((n) => !persistedIds.contains(n.id))
+          .toList();
+      
+      // Combine: persisted + new, sorted by date (newest first)
+      final allNotifications = [...persistedNotifications, ...newNotifications];
+      allNotifications.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      
+      // Save merged list to storage
+      await _storageService?.saveUserNotifications(currentUserId, allNotifications);
+      
+      return allNotifications;
+    });
+  }
+
+  @override
+  Future<void> markNotificationAsRead(String notificationId) async {
+    // Persist read status to storage
+    await _storageService?.markNotificationAsRead(currentUserId, notificationId);
+  }
+
+  @override
+  Future<void> markAllNotificationsAsRead() async {
+    final notifications = await getNotifications();
+    final notificationIds = notifications.map((n) => n.id).toList();
+    await _storageService?.markAllNotificationsAsRead(currentUserId, notificationIds);
+  }
+
+  @override
+  Future<bool> deleteNotification(String notificationId) async {
+    return await _storageService?.deleteUserNotification(currentUserId, notificationId) ?? false;
+  }
+
+  @override
+  Future<bool> deleteAllNotifications() async {
+    return await _storageService?.clearUserNotifications(currentUserId) ?? false;
   }
 
   /// Clears the in-memory cache.

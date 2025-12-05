@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/live_event.dart';
+import '../../screens/events/events_screen.dart';
 import '../../screens/live/live_event_screen.dart';
 import '../common/optimized_image.dart';
 
@@ -37,7 +38,11 @@ class SpecialOffersSection extends StatelessWidget {
               ),
               TextButton(
                 onPressed: () {
-                  // TODO: Navigate to all special offers
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => const EventsScreen(),
+                    ),
+                  );
                 },
                 child: const Text(
                   'Voir tout',
@@ -51,25 +56,28 @@ class SpecialOffersSection extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         SizedBox(
           height: 180,
-          child: PageView.builder(
-            controller: PageController(viewportFraction: 0.92),
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             itemCount: events.length,
             itemBuilder: (context, index) {
               final event = events[index];
-              return Padding(
-                padding: EdgeInsets.only(
-                  left: index == 0 ? 16 : 8,
-                  right: index == events.length - 1 ? 16 : 8,
+              return SizedBox(
+                width: MediaQuery.of(context).size.width * 0.92,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    left: index == 0 ? 8 : 8,
+                    right: index == events.length - 1 ? 8 : 8,
+                  ),
+                  child: _SpecialOfferCard(event: event),
                 ),
-                child: _SpecialOfferCard(event: event),
               );
             },
           ),
         ),
-        const SizedBox(height: 8),
         // Page indicators
         Center(
           child: Row(
@@ -83,7 +91,7 @@ class SpecialOffersSection extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: index == 0
-                      ? const Color(0xFFEF4444)
+                      ? const Color(0xFF4A9FCC)
                       : Colors.grey[300],
                 ),
               ),
@@ -123,22 +131,33 @@ class _SpecialOfferCard extends StatelessWidget {
       badgeIcon = null;
     }
 
-    return Container(
-      decoration: BoxDecoration(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => LiveEventScreen(eventId: event.id),
+            ),
+          );
+        },
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.1),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Stack(
+            fit: StackFit.expand,
+            children: [
             HeroImage(
               imageUrl: event.thumbnailUrl,
             ),
@@ -159,39 +178,41 @@ class _SpecialOfferCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: badgeColor,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: badgeColor.withOpacity(0.4),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (badgeIcon != null) ...[
-                          Icon(badgeIcon, size: 8, color: Colors.white),
-                          const SizedBox(width: 4),
-                        ],
-                        Text(
-                          badgeLabel,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
+                  IgnorePointer(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeColor,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: badgeColor.withOpacity(0.4),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (badgeIcon != null) ...[
+                            Icon(badgeIcon, size: 8, color: Colors.white),
+                            const SizedBox(width: 4),
+                          ],
+                          Text(
+                            badgeLabel,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const Spacer(),
@@ -225,7 +246,7 @@ class _SpecialOfferCard extends StatelessWidget {
                       );
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFEF4444),
+                      backgroundColor: const Color(0xFF4A9FCC),
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 24,
@@ -248,6 +269,8 @@ class _SpecialOfferCard extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
         ),
       ),
     );

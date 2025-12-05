@@ -9,6 +9,7 @@ import '../../providers/live_event_provider.dart';
 import '../../screens/checkout/checkout_screen.dart';
 import '../../widgets/common/login_dialog.dart';
 import '../../widgets/common/optimized_image.dart';
+import '../../widgets/common/ios_back_button.dart';
 
 class CartScreen extends ConsumerWidget {
   const CartScreen({super.key});
@@ -23,6 +24,7 @@ class CartScreen extends ConsumerWidget {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
+        leading: const IOSBackButton(),
         title: const Text(
           'Panier',
           style: TextStyle(

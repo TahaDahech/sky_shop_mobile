@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../cart/cart_screen.dart';
 import '../events/events_screen.dart';
@@ -7,14 +8,22 @@ import '../orders/orders_screen.dart';
 import '../profile/profile_screen.dart';
 
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+  final int? initialIndex;
+  
+  const MainScreen({super.key, this.initialIndex});
 
   @override
   State<MainScreen> createState() => _MainScreenState();
 }
 
 class _MainScreenState extends State<MainScreen> {
-  int _currentIndex = 0;
+  late int _currentIndex;
+  
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialIndex ?? 0;
+  }
 
   final List<Widget> _screens = const [
     HomeScreen(),
@@ -50,23 +59,23 @@ class _MainScreenState extends State<MainScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _buildNavItem(
-                  icon: Icons.home_rounded,
+                  svgPath: 'assets/images/home.svg',
                   index: 0,
                 ),
                 _buildNavItem(
-                  icon: Icons.play_circle_outline_rounded,
+                  svgPath: 'assets/images/live.svg',
                   index: 1,
                 ),
                 _buildNavItem(
-                  icon: Icons.shopping_cart_outlined,
+                  svgPath: 'assets/images/cart.svg',
                   index: 2,
                 ),
                 _buildNavItem(
-                  icon: Icons.shopping_bag_outlined,
+                  svgPath: 'assets/images/bag.svg',
                   index: 3,
                 ),
                 _buildNavItem(
-                  icon: Icons.person_outline_rounded,
+                  svgPath: 'assets/images/Profile.svg',
                   index: 4,
                 ),
               ],
@@ -78,7 +87,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Widget _buildNavItem({
-    required IconData icon,
+    required String svgPath,
     required int index,
   }) {
     final isSelected = _currentIndex == index;
@@ -103,12 +112,16 @@ class _MainScreenState extends State<MainScreen> {
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(
-                icon,
-                color: isSelected
-                    ? const Color(0xFF4A9FCC)
-                    : Colors.grey[600],
-                size: 24,
+              child: SvgPicture.asset(
+                svgPath,
+                width: 24,
+                height: 24,
+                colorFilter: ColorFilter.mode(
+                  isSelected
+                      ? const Color(0xFF4A9FCC)
+                      : Colors.grey[600]!,
+                  BlendMode.srcIn,
+                ),
               ),
             ),
             if (isSelected)

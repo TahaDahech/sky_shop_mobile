@@ -8,6 +8,7 @@ import '../../providers/socket_provider.dart';
 import '../../services/mock_socket_service.dart';
 import '../../widgets/live/cart_drawer.dart';
 import '../../widgets/live/chat_widget.dart';
+import '../../widgets/live/custom_live_app_bar.dart';
 import '../../widgets/live/event_info_card.dart';
 import '../../widgets/live/product_card.dart';
 import '../../widgets/live/video_player_widget.dart';
@@ -97,9 +98,11 @@ class _LiveEventScreenState extends ConsumerState<LiveEventScreen> {
       ),
       error: (e, _) => Scaffold(
         backgroundColor: const Color(0xFFF8FAFC),
-        appBar: AppBar(
-          backgroundColor: const Color(0xFF4A9FCC),
-          foregroundColor: Colors.white,
+        extendBodyBehindAppBar: true,
+        appBar: CustomLiveAppBar(
+          title: 'Erreur',
+          cartItemCount: 0,
+          onCartTap: () {},
         ),
         body: Center(
           child: Column(
@@ -132,58 +135,28 @@ class _LiveEventScreenState extends ConsumerState<LiveEventScreen> {
 
         return Scaffold(
           backgroundColor: const Color(0xFFF8FAFC),
-          appBar: AppBar(
-            backgroundColor: const Color(0xFF4A9FCC),
-            foregroundColor: Colors.white,
-            title: Text(
-              event.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            actions: [
-              Stack(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.shopping_cart_outlined),
-                    onPressed: _toggleCart,
-                  ),
-                  if (cartItemCount > 0)
-                    Positioned(
-                      right: 8,
-                      top: 8,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFEF4444),
-                          shape: BoxShape.circle,
-                        ),
-                        constraints: const BoxConstraints(
-                          minWidth: 16,
-                          minHeight: 16,
-                        ),
-                        child: Text(
-                          cartItemCount > 99 ? '99+' : '$cartItemCount',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
+          extendBodyBehindAppBar: true,
+          appBar: CustomLiveAppBar(
+            title: event.title,
+            cartItemCount: cartItemCount,
+            onCartTap: _toggleCart,
           ),
           body: Stack(
             children: [
               if (isTablet)
                 SingleChildScrollView(
+                  padding: EdgeInsets.only(
+                    top: MediaQuery.of(context).padding.top + 90,
+                  ),
                   child: _buildTabletLayout(context, event, asyncProducts),
                 )
               else
-                _buildMobileLayout(context, event, asyncProducts),
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: MediaQuery.of(context).padding.top + 90,
+                  ),
+                  child: _buildMobileLayout(context, event, asyncProducts),
+                ),
               if (_isCartOpen)
                 Positioned.fill(
                   child: GestureDetector(
@@ -228,15 +201,15 @@ class _LiveEventScreenState extends ConsumerState<LiveEventScreen> {
 
     return Column(
       children: [
-        // Video player
+        // Video player - larger and more prominent
         _buildVideoPlayer(context, event, socket, isLive),
-        const SizedBox(height: 16),
-        // Event info
+        const SizedBox(height: 12),
+        // Event info - slightly reduced spacing
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           child: EventInfoCard(event: event, isWide: false),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         // Products and Chat tabs
         Expanded(
           child: DefaultTabController(
@@ -295,19 +268,19 @@ class _LiveEventScreenState extends ConsumerState<LiveEventScreen> {
     final isLive = event.status == LiveEventStatus.live;
 
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Left column: Video and Chat
+          // Left column: Video and Chat - give more space to video
           Expanded(
-            flex: 2,
+            flex: 5,
             child: Column(
               children: [
                 _buildVideoPlayer(context, event, socket, isLive),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 EventInfoCard(event: event, isWide: true),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 Expanded(
                   child: Container(
                     constraints: const BoxConstraints(maxHeight: 500),
@@ -330,10 +303,10 @@ class _LiveEventScreenState extends ConsumerState<LiveEventScreen> {
               ],
             ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
           // Right column: Products
           Expanded(
-            flex: 1,
+            flex: 2,
             child: Container(
               constraints: const BoxConstraints(maxHeight: 800),
               decoration: BoxDecoration(
@@ -375,20 +348,20 @@ class _LiveEventScreenState extends ConsumerState<LiveEventScreen> {
     }
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
+      margin: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         color: Colors.black,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.3),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
+            color: Colors.black.withOpacity(0.4),
+            blurRadius: 32,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         child: AspectRatio(
           aspectRatio: 16 / 9,
           child: Stack(
@@ -414,70 +387,77 @@ class _LiveEventScreenState extends ConsumerState<LiveEventScreen> {
                 ),
               ),
               if (isLive) ...[
-                // Live badge
+                // Live badge - larger and more prominent
                 Positioned(
-                  left: 12,
-                  top: 12,
+                  left: 16,
+                  top: 16,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                     decoration: BoxDecoration(
                       color: const Color(0xFFEF4444),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFFEF4444).withOpacity(0.5),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
+                          color: const Color(0xFFEF4444).withOpacity(0.6),
+                          blurRadius: 12,
+                          offset: const Offset(0, 3),
                         ),
                       ],
                     ),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.circle, size: 6, color: Colors.white),
-                        SizedBox(width: 4),
+                        Icon(Icons.circle, size: 8, color: Colors.white),
+                        SizedBox(width: 6),
                         Text(
                           'EN DIRECT',
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: 10,
+                            fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
+                            letterSpacing: 0.8,
                           ),
                         ),
                       ],
                     ),
                   ),
                 ),
-                // Viewer count badge
+                // Viewer count badge - larger and more prominent
                 Positioned(
-                  right: 12,
-                  top: 12,
+                  right: 16,
+                  top: 16,
                   child: StreamBuilder<int>(
                     stream: socket.viewerCount,
                     builder: (context, snapshot) {
                       final count = snapshot.data ?? event.viewerCount;
                       return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                         decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.6),
-                          borderRadius: BorderRadius.circular(16),
+                          color: Colors.black.withOpacity(0.7),
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.4),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(
                               Icons.visibility,
-                              size: 14,
+                              size: 16,
                               color: Colors.white,
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: 6),
                             Text(
                               formatViewerCount(count),
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ],

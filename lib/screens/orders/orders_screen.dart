@@ -5,6 +5,7 @@ import '../../models/order.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/order_provider.dart';
 import '../../widgets/common/login_dialog.dart';
+import '../../widgets/common/ios_back_button.dart';
 
 class OrdersScreen extends ConsumerWidget {
   const OrdersScreen({super.key});
@@ -19,6 +20,7 @@ class OrdersScreen extends ConsumerWidget {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
+        leading: const IOSBackButton(),
         title: const Text(
           'Mes commandes',
           style: TextStyle(

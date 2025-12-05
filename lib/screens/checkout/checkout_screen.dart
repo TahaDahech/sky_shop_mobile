@@ -7,6 +7,7 @@ import '../../providers/cart_totals_provider.dart';
 import '../../providers/order_provider.dart';
 import '../../providers/socket_provider.dart';
 import '../../services/mock_api_service.dart';
+import '../../widgets/common/ios_back_button.dart';
 import 'checkout_success_screen.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
@@ -48,7 +49,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         body: Center(child: CircularProgressIndicator()),
       ),
       error: (e, _) => Scaffold(
-        appBar: AppBar(title: const Text('Checkout')),
+        appBar: AppBar(
+          leading: const IOSBackButton(),
+          title: const Text('Checkout'),
+        ),
         body: Center(child: Text('Erreur de chargement du panier : $e')),
       ),
       data: (Cart cart) {
@@ -57,7 +61,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             body: Center(child: CircularProgressIndicator()),
           ),
           error: (e, _) => Scaffold(
-            appBar: AppBar(title: const Text('Checkout')),
+            appBar: AppBar(
+          leading: const IOSBackButton(),
+          title: const Text('Checkout'),
+        ),
             body: Center(child: Text('Erreur de calcul des totaux : $e')),
           ),
           data: (CartTotals totals) {
@@ -66,6 +73,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               appBar: AppBar(
                 backgroundColor: Colors.white,
                 elevation: 0,
+                leading: const IOSBackButton(),
                 title: const Text(
                   'Finaliser la commande',
                   style: TextStyle(

@@ -4,10 +4,17 @@ import '../models/live_event.dart';
 import '../models/product.dart';
 import '../services/mock_api_service.dart';
 import '../services/api_service.dart';
+import '../services/storage_service.dart';
+
+/// Provider exposing a singleton [StorageService].
+final storageServiceProvider = Provider<StorageService>((ref) {
+  return StorageService();
+});
 
 /// Provider exposing a singleton [MockApiService].
 final mockApiServiceProvider = Provider<ApiService>((ref) {
-  return MockApiService();
+  final storageService = ref.watch(storageServiceProvider);
+  return MockApiService(storageService: storageService);
 });
 
 /// Provider that asynchronously loads all live events from the mock API.

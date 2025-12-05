@@ -7,6 +7,7 @@ import '../../providers/cart_provider.dart';
 import '../../providers/live_event_provider.dart';
 import '../../widgets/common/login_dialog.dart';
 import '../../widgets/common/optimized_image.dart';
+import '../../widgets/common/ios_back_button.dart';
 import '../checkout/checkout_screen.dart';
 
 class ProductDetailScreen extends ConsumerStatefulWidget {
@@ -36,6 +37,7 @@ class _ProductDetailScreenState
         appBar: AppBar(
           backgroundColor: Colors.white,
           elevation: 0,
+          leading: const IOSBackButton(),
           iconTheme: const IconThemeData(color: Color(0xFF1E293B)),
         ),
         body: const Center(
@@ -50,6 +52,7 @@ class _ProductDetailScreenState
         appBar: AppBar(
           backgroundColor: Colors.white,
           elevation: 0,
+          leading: const IOSBackButton(),
           iconTheme: const IconThemeData(color: Color(0xFF1E293B)),
         ),
         body: Center(
@@ -81,6 +84,7 @@ class _ProductDetailScreenState
           appBar: AppBar(
             backgroundColor: Colors.white,
             elevation: 0,
+            leading: const IOSBackButton(),
             iconTheme: const IconThemeData(color: Color(0xFF1E293B)),
             title: Text(
               product.name,
@@ -115,60 +119,70 @@ class _ProductDetailScreenState
     final images = product.images;
 
     return Container(
-      color: Colors.white,
-      child: Column(
-        children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: Stack(
-              children: [
-                PageView.builder(
-                  itemCount: images.length,
-                  onPageChanged: (index) {
-                    setState(() {
-                      _imageIndex = index;
-                    });
-                  },
-                  itemBuilder: (context, index) {
-                    final url = images[index];
-                    return Hero(
-                      tag: 'product_${product.id}_image_$index',
-                      child: OptimizedImage(
-                        imageUrl: url,
-                        fit: BoxFit.cover,
-                        placeholderColor: Colors.grey[200],
-                      ),
-                    );
-                  },
-                ),
-                if (images.length > 1)
-                  Positioned(
-                    bottom: 16,
-                    left: 0,
-                    right: 0,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(
-                        images.length,
-                        (index) => AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          width: _imageIndex == index ? 32 : 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: _imageIndex == index
-                                ? Colors.white
-                                : Colors.white.withOpacity(0.5),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
+      margin: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.06),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: Stack(
+            children: [
+              PageView.builder(
+                itemCount: images.length,
+                onPageChanged: (index) {
+                  setState(() {
+                    _imageIndex = index;
+                  });
+                },
+                itemBuilder: (context, index) {
+                  final url = images[index];
+                  return Hero(
+                    tag: 'product_${product.id}_image_$index',
+                    child: OptimizedImage(
+                      imageUrl: url,
+                      fit: BoxFit.cover,
+                      placeholderColor: Colors.grey[200],
+                    ),
+                  );
+                },
+              ),
+              if (images.length > 1)
+                Positioned(
+                  bottom: 16,
+                  left: 0,
+                  right: 0,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(
+                      images.length,
+                      (index) => AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        width: _imageIndex == index ? 32 : 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: _imageIndex == index
+                              ? Colors.white
+                              : Colors.white.withOpacity(0.5),
+                          borderRadius: BorderRadius.circular(4),
                         ),
                       ),
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
