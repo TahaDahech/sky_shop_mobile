@@ -178,65 +178,76 @@ class MockApiService implements ApiService {
   /// Returns all products associated with a given event id.
   Future<List<Product>> getProducts(String eventId) async {
     await _loadMockData();
-
-    // Check cache first
-    if (_cachedProducts != null) {
-      final event = await getLiveEventById(eventId);
-      final productIds = event.productIds.toSet();
-      return _withNetworkSimulation(() async {
-        return _cachedProducts!
-            .where((p) => productIds.contains(p.id))
-            .toList();
-      });
-    }
-
+    
     return _withNetworkSimulation(() async {
       if (_data == null) {
         throw const MockApiException(500, 'Données non chargées');
       }
 
-      final eventsJson = _data!['liveEvents'] as List<dynamic>?;
-      final productsJson = _data!['products'] as List<dynamic>?;
+      final eventsJson = _data!['liveEvents'];
+      final productsJson = _data!['products'];
 
       if (eventsJson == null || productsJson == null) {
         throw const MockApiException(500, 'Données incomplètes');
       }
 
-      // Find the event
-      final eventJson = eventsJson.cast<Map<String, dynamic>>().firstWhere(
-            (e) => e['id'] == eventId,
-            orElse: () => throw const MockApiException(
-              404,
-              'Événement introuvable',
-            ),
-          );
-
-      // Get product IDs from event (products is already a list of strings)
-      final productIds = (eventJson['products'] as List<dynamic>)
-          .cast<String>()
-          .toSet();
-
-      // Filter products
-      final filtered = productsJson
-          .cast<Map<String, dynamic>>()
-          .where((p) => productIds.contains(p['id']))
-          .map((p) {
-            try {
-              return Product.fromJson(p);
-            } catch (e) {
-              throw MockApiException(500, 'Erreur de parsing du produit: $e');
-            }
-          })
-          .toList();
-
-      // Cache all products if not already cached
-      if (_cachedProducts == null) {
-        _cachedProducts = productsJson
-            .cast<Map<String, dynamic>>()
-            .map((p) => Product.fromJson(p))
-            .toList();
+      if (eventsJson is! List<dynamic> || productsJson is! List<dynamic>) {
+        throw const MockApiException(500, 'Format de données invalide');
       }
 
+      Map<String, dynamic>? eventJson;
+      for (final e in eventsJson) {
+        if (e is Map<String, dynamic> && e['id'] == eventId) {
+          eventJson = e;
+          break;
+        }
+      }
+
+      if (eventJson == null) {
+        throw const MockApiException(404, 'Événement introuvable');
+      }
+
+      final eventProducts = eventJson['products'];
+      if (eventProducts == null || eventProducts is! List<dynamic>) {
+        return <Product>[];
+      }
+
+      final productIds = <String>{};
+      for (final id in eventProducts) {
+        if (id is String) {
+          productIds.add(id);
+        }
+      }
+
+      // Debug: Check what we're looking for
+      print('Event ID: $eventId');
+      print('Looking for product IDs: $productIds');
+      print('Total products in JSON: ${productsJson.length}');
+
+      final filtered = <Product>[];
+      for (final p in productsJson) {
+        if (p is Map<String, dynamic>) {
+          final productId = p['id'];
+          if (productId is String) {
+            if (productIds.contains(productId)) {
+              try {
+                filtered.add(Product.fromJson(p));
+                print('✓ Found product: $productId');
+              } catch (e) {
+                print('✗ Error parsing product $productId: $e');
+                // Skip invalid products
+                continue;
+              }
+            } else {
+              print('✗ Product $productId not in event product list');
+            }
+          } else {
+            print('✗ Product ID is not a String: $productId (type: ${productId.runtimeType})');
+          }
+        }
+      }
+
+      print('Total filtered products: ${filtered.length}');
       return filtered;
     }, canReturn404: true);
   }

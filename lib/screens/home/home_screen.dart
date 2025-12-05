@@ -5,6 +5,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../models/live_event.dart';
 import '../../providers/live_event_provider.dart';
 import '../../widgets/common/optimized_image.dart';
+import '../../widgets/home/category_icons.dart';
+import '../../widgets/home/special_offers_section.dart';
+import '../../widgets/home/custom_home_app_bar.dart';
+import '../live/live_event_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -46,32 +50,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        title: const Text(
-          'Sky Shop',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF1E293B),
-          ),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_outlined),
-            onPressed: () {
-              // TODO: Navigate to notifications
-            },
-            color: const Color(0xFF1E293B),
-          ),
-          IconButton(
-            icon: const Icon(Icons.person_outline),
-            onPressed: () {
-              // TODO: Navigate to profile
-            },
-            color: const Color(0xFF1E293B),
-          ),
-        ],
+      extendBodyBehindAppBar: true,
+      appBar: CustomHomeAppBar(
+        onSearchChanged: _onSearchChanged,
+       
+        onFilterTap: () {
+          // TODO: Show filter dialog
+        },
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -80,17 +65,109 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         },
         child: CustomScrollView(
           controller: _scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            // Hero Section
+            // Add padding to account for the AppBar
             SliverToBoxAdapter(
-              child: _HeroSection(),
+              child: SizedBox(height: MediaQuery.of(context).padding.top + 120),
             ),
-            // Search Bar
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: _SearchBar(onSearchChanged: _onSearchChanged),
+            // Special Offers Section (using first 3 events)
+            asyncEvents.when(
+              data: (events) {
+                final specialEvents = events.take(3).toList();
+                if (specialEvents.isEmpty) {
+                  return const SliverToBoxAdapter(child: SizedBox.shrink());
+                }
+                return SliverToBoxAdapter(
+                  child: SpecialOffersSection(events: specialEvents),
+                );
+              },
+              loading: () => const SliverToBoxAdapter(
+                child: SizedBox(height: 220),
               ),
+              error: (_, __) => const SliverToBoxAdapter(
+                child: SizedBox(height: 220),
+              ),
+            ),
+            // Category Icons Section
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Category',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1E293B),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            // TODO: Navigate to all categories
+                          },
+                          child: const Text(
+                            'See All',
+                            style: TextStyle(
+                              color: Color(0xFF4A9FCC),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  CategoryIconsRow(
+                    categories: [
+                      CategoryItem(
+                        iconPath: 'assets/images/mode.svg',
+                        label: 'Mode',
+                        onTap: () {
+                          // TODO: Navigate to mode category
+                        },
+                      ),
+                      CategoryItem(
+                        iconPath: 'assets/images/electronics.svg',
+                        label: 'Électronique',
+                        onTap: () {
+                          // TODO: Navigate to electronics category
+                        },
+                      ),
+                      CategoryItem(
+                        iconPath: 'assets/images/sport.svg',
+                        label: 'Sport',
+                        onTap: () {
+                          // TODO: Navigate to sport category
+                        },
+                      ),
+                      CategoryItem(
+                        iconPath: 'assets/images/beauty.svg',
+                        label: 'Beauté',
+                        onTap: () {
+                          // TODO: Navigate to beauty category
+                        },
+                      ),
+                      CategoryItem(
+                        iconPath: 'assets/images/home.svg',
+                        label: 'Maison',
+                        onTap: () {
+                          // TODO: Navigate to home category
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SliverToBoxAdapter(
+              child: SizedBox(height: 24),
             ),
             // Events Content
             asyncEvents.when(
@@ -108,33 +185,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                 return SliverMainAxisGroup(
                   slivers: [
+                    // Flash Sale Section (Live Events)
                     if (live.isNotEmpty)
                       SliverToBoxAdapter(
-                        child: _EventSection(
-                          title: 'En direct maintenant',
-                          subtitle: 'Rejoignez les événements live',
-                          events: live,
-                          icon: Icons.play_circle_filled,
-                          accentColor: const Color(0xFFEF4444),
-                        ),
+                        child: _FlashSaleSection(events: live),
                       ),
+                    // Upcoming Events Section
                     if (upcoming.isNotEmpty)
                       SliverToBoxAdapter(
                         child: _EventSection(
                           title: 'Prochainement',
                           subtitle: 'Ne manquez pas ces événements',
                           events: upcoming,
-                          icon: Icons.schedule,
+                          svgPath: 'assets/images/hour.svg',
                           accentColor: const Color(0xFFF59E0B),
                         ),
                       ),
+                    // Replays Section
                     if (replays.isNotEmpty)
                       SliverToBoxAdapter(
                         child: _EventSection(
                           title: 'Replays disponibles',
                           subtitle: 'Revivez les meilleurs moments',
                           events: replays,
-                          icon: Icons.replay,
+                          svgPath: 'assets/images/replay.svg',
                           accentColor: const Color(0xFF3B82F6),
                         ),
                       ),
@@ -231,97 +305,174 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-class _HeroSection extends StatelessWidget {
+/// Flash Sale Section with timer and filters
+class _FlashSaleSection extends StatefulWidget {
+  final List<LiveEvent> events;
+
+  const _FlashSaleSection({required this.events});
+
+  @override
+  State<_FlashSaleSection> createState() => _FlashSaleSectionState();
+}
+
+class _FlashSaleSectionState extends State<_FlashSaleSection> {
+  String _selectedFilter = 'Newest';
+  final List<String> _filters = ['All', 'Newest', 'Popular', 'Clothes'];
+  DateTime _endTime = DateTime.now().add(const Duration(hours: 2, minutes: 12, seconds: 56));
+
+  @override
+  void initState() {
+    super.initState();
+    // Update timer every second
+    Future.delayed(const Duration(seconds: 1), _updateTimer);
+  }
+
+  void _updateTimer() {
+    if (mounted) {
+      setState(() {});
+      Future.delayed(const Duration(seconds: 1), _updateTimer);
+    }
+  }
+
+  String _formatTimer() {
+    final now = DateTime.now();
+    if (_endTime.isBefore(now)) {
+      return '00 : 00 : 00';
+    }
+    final difference = _endTime.difference(now);
+    final hours = difference.inHours.toString().padLeft(2, '0');
+    final minutes = (difference.inMinutes % 60).toString().padLeft(2, '0');
+    final seconds = (difference.inSeconds % 60).toString().padLeft(2, '0');
+    return '$hours : $minutes : $seconds';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isTablet = screenWidth >= 600;
-
-    return Container(
-      margin: const EdgeInsets.all(16),
-      padding: EdgeInsets.all(isTablet ? 48 : 24),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF4A9FCC),
-            Color(0xFF5BB7E0),
-            Color(0xFF6ECFFF),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF4A9FCC).withOpacity(0.3),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Shopping en Direct',
-            style: TextStyle(
-              fontSize: isTablet ? 36 : 28,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-              height: 1.2,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Flexible(
+                child: Text(
+                  'Flash Sale',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1E293B),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444).withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Flexible(
+                        child: Text(
+                          'Closing in: ',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFFEF4444),
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Flexible(
+                        child: Text(
+                          _formatTimer(),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFFEF4444),
+                            fontWeight: FontWeight.bold,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
-          Text(
-            'Découvrez des produits uniques lors d\'événements live interactifs',
-            style: TextStyle(
-              fontSize: isTablet ? 18 : 16,
-              color: Colors.white.withOpacity(0.95),
-              height: 1.5,
+          // Filter chips
+          SizedBox(
+            height: 36,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: _filters.length,
+              itemBuilder: (context, index) {
+                final filter = _filters[index];
+                final isSelected = _selectedFilter == filter;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    label: Text(
+                      filter,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    selected: isSelected,
+                    onSelected: (selected) {
+                      setState(() {
+                        _selectedFilter = filter;
+                      });
+                    },
+                    selectedColor: const Color(0xFFEF4444),
+                    checkmarkColor: Colors.white,
+                    labelStyle: TextStyle(
+                      color: isSelected ? Colors.white : Colors.grey[700],
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                      fontSize: 13,
+                    ),
+                    backgroundColor: Colors.white,
+                    side: BorderSide(
+                      color: isSelected ? const Color(0xFFEF4444) : Colors.grey[300]!,
+                      width: isSelected ? 2 : 1,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 16),
+          // Events grid
+          SizedBox(
+            height: 300,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: widget.events.length,
+              itemBuilder: (context, index) {
+                final event = widget.events[index];
+                return SizedBox(
+                  width: MediaQuery.of(context).size.width * 0.7,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 16),
+                    child: _EventCard(
+                      event: event,
+                      accentColor: const Color(0xFFEF4444),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SearchBar extends StatelessWidget {
-  final ValueChanged<String> onSearchChanged;
-
-  const _SearchBar({required this.onSearchChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: TextField(
-        onChanged: onSearchChanged,
-        decoration: InputDecoration(
-          hintText: 'Rechercher un événement...',
-          prefixIcon: const Icon(Icons.search, color: Colors.grey),
-          suffixIcon: IconButton(
-            icon: const Icon(Icons.clear, color: Colors.grey),
-            onPressed: () => onSearchChanged(''),
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
-          ),
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        ),
       ),
     );
   }
@@ -331,7 +482,6 @@ class _EventSection extends StatelessWidget {
   final String title;
   final String subtitle;
   final List<LiveEvent> events;
-  final IconData? icon;
   final String? svgPath;
   final Color accentColor;
 
@@ -339,7 +489,6 @@ class _EventSection extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.events,
-    this.icon,
     this.svgPath,
     required this.accentColor,
   });
@@ -372,7 +521,7 @@ class _EventSection extends StatelessWidget {
                           BlendMode.srcIn,
                         ),
                       )
-                    : Icon(icon, color: accentColor, size: 20),
+                    : const SizedBox.shrink(),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -458,9 +607,10 @@ class _FullScreenEventCard extends StatelessWidget {
       ),
       child: InkWell(
         onTap: () {
-          // TODO: Navigate to live event screen
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Ouvrir: ${event.title}')),
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => LiveEventScreen(eventId: event.id),
+            ),
           );
         },
         borderRadius: BorderRadius.circular(20),
@@ -546,28 +696,33 @@ class _FullScreenEventCard extends StatelessWidget {
               padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    event.title,
-                    style: TextStyle(
-                      fontSize: isTablet ? 28 : 24,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF1E293B),
-                      height: 1.2,
+                  Flexible(
+                    child: Text(
+                      event.title,
+                      style: TextStyle(
+                        fontSize: isTablet ? 28 : 24,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF1E293B),
+                        height: 1.2,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    event.description,
-                    style: TextStyle(
-                      fontSize: isTablet ? 16 : 14,
-                      color: Colors.grey[700],
-                      height: 1.5,
+                  Flexible(
+                    child: Text(
+                      event.description,
+                      style: TextStyle(
+                        fontSize: isTablet ? 16 : 14,
+                        color: Colors.grey[700],
+                        height: 1.5,
+                      ),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -665,9 +820,10 @@ class _FullScreenEventCard extends StatelessWidget {
                     width: double.infinity,
                     child: ElevatedButton(
                       onPressed: () {
-                        // TODO: Navigate to live event screen
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Rejoindre: ${event.title}')),
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (context) => LiveEventScreen(eventId: event.id),
+                          ),
                         );
                       },
                       style: ElevatedButton.styleFrom(
@@ -743,9 +899,10 @@ class _EventCard extends StatelessWidget {
       ),
       child: InkWell(
         onTap: () {
-          // TODO: Navigate to live event screen
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Ouvrir: ${event.title}')),
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => LiveEventScreen(eventId: event.id),
+            ),
           );
         },
         borderRadius: BorderRadius.circular(16),

@@ -22,7 +22,18 @@ class ProductVariations {
     }
   }
 
-  factory ProductVariations.fromJson(Map<String, dynamic> json) => _$ProductVariationsFromJson(json);
+  // Override fromJson to match actual JSON structure where variations are directly a map
+  factory ProductVariations.fromJson(Map<String, dynamic> json) {
+    // The JSON structure has variations directly as a map (e.g., {"size": ["S", "M"], "color": ["Red"]})
+    // not wrapped in an "options" key
+    final map = <String, List<String>>{};
+    for (final entry in json.entries) {
+      if (entry.value is List) {
+        map[entry.key] = (entry.value as List<dynamic>).map((e) => e.toString()).toList();
+      }
+    }
+    return ProductVariations(options: map);
+  }
 
   Map<String, dynamic> toJson() => _$ProductVariationsToJson(this);
 
