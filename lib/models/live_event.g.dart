@@ -16,12 +16,10 @@ LiveEvent _$LiveEventFromJson(Map<String, dynamic> json) => LiveEvent(
       : DateTime.parse(json['endTime'] as String),
   status: $enumDecode(_$LiveEventStatusEnumMap, json['status']),
   seller: Seller.fromJson(json['seller'] as Map<String, dynamic>),
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Product.fromJson(e as Map<String, dynamic>))
+  productIds: (json['products'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
-  featuredProduct: json['featuredProduct'] == null
-      ? null
-      : Product.fromJson(json['featuredProduct'] as Map<String, dynamic>),
+  featuredProduct: json['featuredProduct'] as String?,
   viewerCount: (json['viewerCount'] as num).toInt(),
   streamUrl: json['streamUrl'] as String?,
   replayUrl: json['replayUrl'] as String?,
@@ -36,7 +34,7 @@ Map<String, dynamic> _$LiveEventToJson(LiveEvent instance) => <String, dynamic>{
   'endTime': instance.endTime?.toIso8601String(),
   'status': _$LiveEventStatusEnumMap[instance.status]!,
   'seller': instance.seller,
-  'products': instance.products,
+  'products': instance.productIds,
   'featuredProduct': instance.featuredProduct,
   'viewerCount': instance.viewerCount,
   'streamUrl': instance.streamUrl,

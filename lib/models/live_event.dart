@@ -1,5 +1,4 @@
 import 'package:json_annotation/json_annotation.dart';
-import 'product.dart';
 import 'seller.dart';
 
 part 'live_event.g.dart';
@@ -25,8 +24,9 @@ class LiveEvent {
   @JsonKey(name: 'status')
   final LiveEventStatus status;
   final Seller seller;
-  final List<Product> products;
-  final Product? featuredProduct;
+  @JsonKey(name: 'products')
+  final List<String> productIds;
+  final String? featuredProduct;
   final int viewerCount;
   final String? streamUrl;
   final String? replayUrl;
@@ -40,7 +40,7 @@ class LiveEvent {
     this.endTime,
     required this.status,
     required this.seller,
-    required this.products,
+    required this.productIds,
     this.featuredProduct,
     required this.viewerCount,
     this.streamUrl,
@@ -69,10 +69,9 @@ class LiveEvent {
       throw ArgumentError('LiveEvent thumbnailUrl cannot be empty');
     }
     seller.validate();
-    for (final product in products) {
-      product.validate();
+    if (productIds.isEmpty) {
+      throw ArgumentError('LiveEvent must have at least one product');
     }
-    featuredProduct?.validate();
   }
 
   factory LiveEvent.fromJson(Map<String, dynamic> json) => _$LiveEventFromJson(json);
@@ -88,15 +87,15 @@ class LiveEvent {
     DateTime? endTime,
     LiveEventStatus? status,
     Seller? seller,
-    List<Product>? products,
-    Product? featuredProduct,
+    List<String>? productIds,
+    String? featuredProduct,
     int? viewerCount,
     String? streamUrl,
     String? replayUrl,
     String? thumbnailUrl,
   }) {
     final testSeller = seller ?? Seller.test();
-    final testProducts = products ?? [Product.test()];
+    final testProductIds = productIds ?? ['product_1'];
     return LiveEvent(
       id: id ?? 'event_1',
       title: title ?? 'Test Live Event',
@@ -105,7 +104,7 @@ class LiveEvent {
       endTime: endTime,
       status: status ?? LiveEventStatus.scheduled,
       seller: testSeller,
-      products: testProducts,
+      productIds: testProductIds,
       featuredProduct: featuredProduct,
       viewerCount: viewerCount ?? 0,
       streamUrl: streamUrl,
@@ -113,6 +112,10 @@ class LiveEvent {
       thumbnailUrl: thumbnailUrl ?? 'https://example.com/thumbnail.jpg',
     );
   }
+
+  /// Getter for backward compatibility (returns productIds as products).
+  @Deprecated('Use productIds instead')
+  List<String> get products => productIds;
 
   @override
   bool operator ==(Object other) =>

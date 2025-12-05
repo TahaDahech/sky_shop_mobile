@@ -1,0 +1,520 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/services.dart' show rootBundle;
+
+import '../models/cart.dart';
+import '../models/live_event.dart';
+import '../models/order.dart';
+import '../models/product.dart';
+import 'api_service.dart';
+
+/// Exception used to simulate HTTP errors from the mock API.
+class MockApiException implements Exception {
+  final int statusCode;
+  final String message;
+
+  const MockApiException(this.statusCode, this.message);
+
+  @override
+  String toString() => 'MockApiException($statusCode): $message';
+}
+
+/// Mock implementation of the backend API, backed by `mock-api-data.json`.
+///
+/// This service is structured so it can later be replaced by a real API
+/// implementation (e.g. using Dio) without changing the rest of the app.
+///
+/// Features:
+/// - Loads data from assets/mock-api-data.json
+/// - Simulates network delays (200-500ms)
+/// - Handles simulated errors (404, 500, etc.)
+/// - Implements in-memory cache
+/// - CRUD operations on mocked data
+class MockApiService implements ApiService {
+  final _random = Random();
+
+  /// Current user id used for cart and orders.
+  final String currentUserId;
+
+  /// Raw decoded JSON data from `mock-api-data.json`.
+  Map<String, dynamic>? _data;
+
+  /// In-memory cache for live events.
+  List<LiveEvent>? _cachedLiveEvents;
+
+  /// In-memory cache for products.
+  List<Product>? _cachedProducts;
+
+  /// In-memory cache for orders.
+  List<Order>? _cachedOrders;
+
+  /// In-memory cache for cart.
+  Cart? _cachedCart;
+
+  MockApiService({
+    this.currentUserId = 'user_001',
+  });
+
+  /// Loads and caches the mock JSON data from assets.
+  Future<void> _loadMockData() async {
+    if (_data != null) return;
+
+    try {
+      final jsonString =
+          await rootBundle.loadString('assets/mock-api-data.json');
+      final decoded = json.decode(jsonString);
+      if (decoded is Map<String, dynamic>) {
+        _data = decoded;
+      } else {
+        throw Exception('Invalid JSON format: expected Map');
+      }
+    } catch (e) {
+      throw MockApiException(
+        500,
+        'Failed to load mock data: $e',
+      );
+    }
+  }
+
+  /// Simulates network delay and randomly throws HTTP-like errors.
+  ///
+  /// - Simulates latency: 200-500ms
+  /// - Small chance (3%) to simulate a 500 error
+  /// - Small chance (2%) to simulate a 404 error for specific operations
+  Future<T> _withNetworkSimulation<T>(
+    Future<T> Function() body, {
+    bool canReturn404 = false,
+  }) async {
+    // Simulated latency: 200-500ms
+    final delayMs = 200 + _random.nextInt(300);
+    await Future.delayed(Duration(milliseconds: delayMs));
+
+    // Small chance to simulate a 500 error (3%)
+    final dice = _random.nextDouble();
+    if (dice < 0.03) {
+      throw const MockApiException(500, 'Erreur serveur simulée');
+    }
+
+    // Small chance to simulate a 404 error (2%) if applicable
+    if (canReturn404 && dice >= 0.03 && dice < 0.05) {
+      throw const MockApiException(404, 'Ressource introuvable');
+    }
+
+    return body();
+  }
+
+  /// Returns all live events.
+  Future<List<LiveEvent>> getLiveEvents() async {
+    await _loadMockData();
+
+    // Return cached data if available
+    if (_cachedLiveEvents != null) {
+      return _withNetworkSimulation(() async => _cachedLiveEvents!);
+    }
+
+    return _withNetworkSimulation(() async {
+      if (_data == null) {
+        throw const MockApiException(500, 'Données non chargées');
+      }
+
+      final eventsJson = _data!['liveEvents'] as List<dynamic>?;
+      if (eventsJson == null) {
+        throw const MockApiException(500, 'Aucun événement trouvé dans les données');
+      }
+
+      final events = eventsJson
+          .map((e) {
+            try {
+              return LiveEvent.fromJson(e as Map<String, dynamic>);
+            } catch (e) {
+              throw MockApiException(500, 'Erreur de parsing des événements: $e');
+            }
+          })
+          .toList();
+
+      // Cache the results
+      _cachedLiveEvents = events;
+
+      return events;
+    });
+  }
+
+  /// Returns a single live event by id.
+  Future<LiveEvent> getLiveEventById(String id) async {
+    await _loadMockData();
+
+    return _withNetworkSimulation(() async {
+      if (_data == null) {
+        throw const MockApiException(500, 'Données non chargées');
+      }
+
+      final eventsJson = _data!['liveEvents'] as List<dynamic>?;
+      if (eventsJson == null) {
+        throw const MockApiException(500, 'Aucun événement trouvé dans les données');
+      }
+
+      try {
+        final eventJson = eventsJson
+            .cast<Map<String, dynamic>>()
+            .firstWhere(
+              (e) => e['id'] == id,
+              orElse: () => throw const MockApiException(
+                404,
+                'Événement introuvable',
+              ),
+            );
+        return LiveEvent.fromJson(eventJson);
+      } catch (e) {
+        if (e is MockApiException) {
+          rethrow;
+        }
+        throw MockApiException(500, 'Erreur lors de la récupération de l\'événement: $e');
+      }
+    }, canReturn404: true);
+  }
+
+  /// Returns all products associated with a given event id.
+  Future<List<Product>> getProducts(String eventId) async {
+    await _loadMockData();
+
+    // Check cache first
+    if (_cachedProducts != null) {
+      final event = await getLiveEventById(eventId);
+      final productIds = event.productIds.toSet();
+      return _withNetworkSimulation(() async {
+        return _cachedProducts!
+            .where((p) => productIds.contains(p.id))
+            .toList();
+      });
+    }
+
+    return _withNetworkSimulation(() async {
+      if (_data == null) {
+        throw const MockApiException(500, 'Données non chargées');
+      }
+
+      final eventsJson = _data!['liveEvents'] as List<dynamic>?;
+      final productsJson = _data!['products'] as List<dynamic>?;
+
+      if (eventsJson == null || productsJson == null) {
+        throw const MockApiException(500, 'Données incomplètes');
+      }
+
+      // Find the event
+      final eventJson = eventsJson.cast<Map<String, dynamic>>().firstWhere(
+            (e) => e['id'] == eventId,
+            orElse: () => throw const MockApiException(
+              404,
+              'Événement introuvable',
+            ),
+          );
+
+      // Get product IDs from event (products is already a list of strings)
+      final productIds = (eventJson['products'] as List<dynamic>)
+          .cast<String>()
+          .toSet();
+
+      // Filter products
+      final filtered = productsJson
+          .cast<Map<String, dynamic>>()
+          .where((p) => productIds.contains(p['id']))
+          .map((p) {
+            try {
+              return Product.fromJson(p);
+            } catch (e) {
+              throw MockApiException(500, 'Erreur de parsing du produit: $e');
+            }
+          })
+          .toList();
+
+      // Cache all products if not already cached
+      if (_cachedProducts == null) {
+        _cachedProducts = productsJson
+            .cast<Map<String, dynamic>>()
+            .map((p) => Product.fromJson(p))
+            .toList();
+      }
+
+      return filtered;
+    }, canReturn404: true);
+  }
+
+  /// Adds a product to the current user's cart (in-memory mutation).
+  ///
+  /// If the product already exists in the cart, the quantity is updated.
+  /// Otherwise, a new cart item is added.
+  Future<Cart> addToCart(String productId, int quantity) async {
+    await _loadMockData();
+
+    if (quantity <= 0) {
+      throw const MockApiException(400, 'La quantité doit être supérieure à 0');
+    }
+
+    return _withNetworkSimulation(() async {
+      if (_data == null) {
+        throw const MockApiException(500, 'Données non chargées');
+      }
+
+      // Verify product exists
+      final productsJson = _data!['products'] as List<dynamic>?;
+      if (productsJson == null) {
+        throw const MockApiException(500, 'Aucun produit trouvé dans les données');
+      }
+
+      final productExists = productsJson
+          .cast<Map<String, dynamic>>()
+          .any((p) => p['id'] == productId);
+
+      if (!productExists) {
+        throw const MockApiException(404, 'Produit introuvable');
+      }
+
+      // Initialize cart if needed
+      _data!.putIfAbsent('cart', () {
+        return {
+          'userId': currentUserId,
+          'items': <Map<String, dynamic>>[],
+          'updatedAt': DateTime.now().toUtc().toIso8601String(),
+        };
+      });
+
+      final cartJson = _data!['cart'] as Map<String, dynamic>;
+      final items = (cartJson['items'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+
+      // Try to find an existing item with the same product
+      final existingIndex = items.indexWhere(
+        (item) => item['productId'] == productId,
+      );
+
+      if (existingIndex != -1) {
+        // Update quantity
+        final existing = items[existingIndex];
+        final currentQuantity = existing['quantity'] as int;
+        existing['quantity'] = currentQuantity + quantity;
+      } else {
+        // Add new item
+        final newId = 'cart_item_${items.length + 1}';
+        items.add({
+          'id': newId,
+          'productId': productId,
+          'quantity': quantity,
+          'selectedVariations': <String, String>{},
+        });
+      }
+
+      // Update timestamp
+      cartJson['updatedAt'] = DateTime.now().toUtc().toIso8601String();
+
+      // Clear cache to force refresh
+      _cachedCart = null;
+
+      // Parse and return cart
+      final cart = Cart.fromJson(cartJson);
+      cart.validate();
+      return cart;
+    });
+  }
+
+  /// Returns the current user's cart, creating an empty one if needed.
+  Future<Cart> getCart() async {
+    await _loadMockData();
+
+    // Return cached cart if available
+    if (_cachedCart != null) {
+      return _withNetworkSimulation(() async => _cachedCart!);
+    }
+
+    return _withNetworkSimulation(() async {
+      if (_data == null) {
+        throw const MockApiException(500, 'Données non chargées');
+      }
+
+      if (_data!['cart'] == null) {
+        _data!['cart'] = {
+          'userId': currentUserId,
+          'items': <Map<String, dynamic>>[],
+          'updatedAt': DateTime.now().toUtc().toIso8601String(),
+        };
+      }
+
+      final cartJson = _data!['cart'] as Map<String, dynamic>;
+      final cart = Cart.fromJson(cartJson);
+      cart.validate();
+
+      // Cache the cart
+      _cachedCart = cart;
+
+      return cart;
+    });
+  }
+
+  /// Finalizes the current cart and creates a new order in the mock data.
+  ///
+  /// This operation:
+  /// - Validates that the cart is not empty
+  /// - Calculates totals (subtotal, shipping, total)
+  /// - Creates a new order
+  /// - Clears the cart
+  /// - Returns the created order
+  Future<Order> checkout() async {
+    await _loadMockData();
+
+    return _withNetworkSimulation(() async {
+      if (_data == null) {
+        throw const MockApiException(500, 'Données non chargées');
+      }
+
+      final rawCart = _data!['cart'] as Map<String, dynamic>?;
+      if (rawCart == null ||
+          (rawCart['items'] as List<dynamic>?)?.isEmpty != false) {
+        throw const MockApiException(400, 'Le panier est vide');
+      }
+
+      final cart = Cart.fromJson(rawCart);
+      cart.validate();
+
+      if (cart.items.isEmpty) {
+        throw const MockApiException(400, 'Le panier est vide');
+      }
+
+      final productsJson = _data!['products'] as List<dynamic>?;
+      if (productsJson == null) {
+        throw const MockApiException(500, 'Aucun produit trouvé dans les données');
+      }
+
+      final ordersJson =
+          (_data!['orders'] as List<dynamic>?) ?? <dynamic>[];
+
+      double subtotal = 0;
+      final orderItems = <Map<String, dynamic>>[];
+
+      // Process each cart item
+      for (final cartItem in cart.items) {
+        final productJson = productsJson
+            .cast<Map<String, dynamic>>()
+            .firstWhere(
+              (p) => p['id'] == cartItem.productId,
+              orElse: () => throw MockApiException(
+                404,
+                'Produit ${cartItem.productId} introuvable',
+              ),
+            );
+
+        // Use salePrice if available, otherwise use regular price
+        final price = (productJson['salePrice'] ?? productJson['price']) as num;
+
+        subtotal += price.toDouble() * cartItem.quantity;
+
+        orderItems.add({
+          'productId': cartItem.productId,
+          'name': productJson['name'],
+          'quantity': cartItem.quantity,
+          'price': price.toDouble(),
+          'selectedVariations': cartItem.selectedVariations.values,
+        });
+      }
+
+      const shipping = 5.99;
+      final total = subtotal + shipping;
+
+      final newOrderId = 'order_${ordersJson.length + 1}';
+
+      final orderJson = {
+        'id': newOrderId,
+        'userId': currentUserId,
+        'liveEventId': '', // Can be set if needed
+        'items': orderItems,
+        'subtotal': subtotal,
+        'shipping': shipping,
+        'total': total,
+        'status': 'pending',
+        'createdAt': DateTime.now().toUtc().toIso8601String(),
+        'shippingAddress': {
+          'name': 'Mock User',
+          'street': '123 Rue de la Demo',
+          'city': 'Paris',
+          'postalCode': '75000',
+          'country': 'France',
+        },
+      };
+
+      // Persist in-memory
+      if (_data!['orders'] == null) {
+        _data!['orders'] = <Map<String, dynamic>>[];
+      }
+      final ordersList = (_data!['orders'] as List<dynamic>);
+      ordersList.add(orderJson);
+
+      // Clear cart after checkout
+      rawCart['items'] = <Map<String, dynamic>>[];
+      rawCart['updatedAt'] = DateTime.now().toUtc().toIso8601String();
+
+      // Clear caches
+      _cachedCart = null;
+      _cachedOrders = null;
+
+      // Parse and validate order
+      final order = Order.fromJson(orderJson);
+      order.validate();
+
+      return order;
+    });
+  }
+
+  /// Returns all orders for the current user.
+  Future<List<Order>> getOrders() async {
+    await _loadMockData();
+
+    // Return cached orders if available
+    if (_cachedOrders != null) {
+      return _withNetworkSimulation(() async => _cachedOrders!);
+    }
+
+    return _withNetworkSimulation(() async {
+      if (_data == null) {
+        throw const MockApiException(500, 'Données non chargées');
+      }
+
+      final ordersJson =
+          (_data!['orders'] as List<dynamic>? ?? <dynamic>[])
+              .cast<Map<String, dynamic>>();
+
+      final filtered = ordersJson
+          .where((o) => o['userId'] == currentUserId)
+          .map((o) {
+            try {
+              return Order.fromJson(o);
+            } catch (e) {
+              throw MockApiException(500, 'Erreur de parsing de la commande: $e');
+            }
+          })
+          .toList();
+
+      // Cache the results
+      _cachedOrders = filtered;
+
+      return filtered;
+    });
+  }
+
+  /// Clears the in-memory cache.
+  /// Useful for testing or forcing a refresh.
+  void clearCache() {
+    _cachedLiveEvents = null;
+    _cachedProducts = null;
+    _cachedOrders = null;
+    _cachedCart = null;
+  }
+
+  /// Resets the mock data (reloads from assets).
+  /// Useful for testing.
+  Future<void> reset() async {
+    _data = null;
+    clearCache();
+    await _loadMockData();
+  }
+}
+
